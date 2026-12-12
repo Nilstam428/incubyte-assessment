@@ -148,7 +148,7 @@ describe('Ticket booking modal flow', () => {
     await user.click(screen.getByRole('button', { name: /confirm booking/i }));
 
     await waitFor(() =>
-      expect(screen.getByText(/only 0 seats available/i)).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(/only 0 seats available/i)
     );
   });
 });

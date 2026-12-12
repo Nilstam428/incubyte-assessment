@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarX2, RotateCcw, Search } from 'lucide-react';
 import { getUpcomingEventsApi, searchEventsApi } from '../api/events.js';
+import BookingModal from '../components/BookingModal.jsx';
 import EventCard from '../components/EventCard.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useDebounce } from '../hooks/useDebounce.js';
@@ -248,7 +249,13 @@ export default function EventsPage() {
         </div>
       )}
 
-      {selectedEvent && <div data-selected-event-id={selectedEvent.id} />}
+      {selectedEvent && (
+        <BookingModal
+          event={selectedEvent}
+          onClose={() => setSelectedEvent(null)}
+          onSuccess={loadEvents}
+        />
+      )}
     </main>
   );
 }
