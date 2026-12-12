@@ -59,10 +59,12 @@ export function ToastProvider({ children }) {
   );
 }
 
+const NOOP_TOAST = { addToast: () => {} };
+
 export function useToast() {
   const ctx = useContext(ToastContext);
   if (!ctx) {
-    return { addToast: () => {} };
+    return NOOP_TOAST;
   }
   return ctx;
 }
