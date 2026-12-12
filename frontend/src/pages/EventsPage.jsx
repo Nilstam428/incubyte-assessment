@@ -91,6 +91,11 @@ export default function EventsPage() {
             Browse live concerts, conferences, sports, and theatre shows.
           </p>
         </div>
+        {!loading && (
+          <span className="inline-flex items-center self-start rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
+            {events.length} upcoming {events.length === 1 ? 'event' : 'events'}
+          </span>
+        )}
       </div>
 
       <section
