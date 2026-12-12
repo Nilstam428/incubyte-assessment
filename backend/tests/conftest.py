@@ -7,7 +7,9 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 import app.models  # noqa: F401
+from app.core.config import Settings
 from app.core.db import Base, create_db_engine, create_session_factory, get_db
+from app.core.seed import seed_admin
 from app.main import app
 
 
@@ -59,3 +61,31 @@ def client(db_engine: Engine) -> Generator[TestClient, None, None]:
     finally:
         app.dependency_overrides.clear()
         app.state.testing = False
+
+
+@pytest.fixture
+def user_headers(client: TestClient) -> dict[str, str]:
+    """Register and authenticate a standard user, returning Bearer auth headers."""
+    client.post(
+        "/api/auth/register",
+        json={"name": "Regular User", "email": "user@example.com", "password": "Password123!"},
+    )
+    res = client.post(
+        "/api/auth/login",
+        json={"email": "user@example.com", "password": "Password123!"},
+    )
+    token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def admin_headers(client: TestClient, db_session: Session) -> dict[str, str]:
+    """Seed and authenticate an admin user, returning Bearer auth headers."""
+    settings = Settings()
+    seed_admin(db_session, settings)
+    res = client.post(
+        "/api/auth/login",
+        json={"email": settings.admin_email, "password": settings.admin_password},
+    )
+    token = res.json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
