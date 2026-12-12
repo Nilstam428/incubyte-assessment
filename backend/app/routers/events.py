@@ -1,16 +1,64 @@
+from datetime import datetime
+from decimal import Decimal
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.clock import get_now
 from app.core.db import get_db
-from app.core.deps import require_admin
-from app.models.event import Event
+from app.core.deps import get_current_user, require_admin
+from app.models.event import Event, EventCategory
 from app.models.user import User
 from app.schemas.event import EventCreate, EventResponse, EventUpdate
-from app.services.event_service import create_event, delete_event, update_event
+from app.services.event_service import (
+    create_event,
+    delete_event,
+    list_upcoming_events,
+    search_events,
+    update_event,
+)
 
 router = APIRouter(prefix="/api/events", tags=["events"])
+
+
+@router.get("", response_model=list[EventResponse])
+def list_events_endpoint(
+    db: Annotated[Session, Depends(get_db)],
+    _user: Annotated[User, Depends(get_current_user)],
+    now: Annotated[datetime, Depends(get_now)],
+) -> list[Event]:
+    """List upcoming events sorted by date and time."""
+    return list_upcoming_events(db, now)
+
+
+@router.get("/search", response_model=list[EventResponse])
+def search_events_endpoint(
+    db: Annotated[Session, Depends(get_db)],
+    _user: Annotated[User, Depends(get_current_user)],
+    now: Annotated[datetime, Depends(get_now)],
+    name: str | None = None,
+    venue: str | None = None,
+    category: EventCategory | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
+    price_min: Annotated[Decimal | None, Query(ge=Decimal("0.00"))] = None,
+    price_max: Annotated[Decimal | None, Query(ge=Decimal("0.00"))] = None,
+    include_past: bool = False,
+) -> list[Event]:
+    """Filter events by name, venue, category, date range, and price range."""
+    return search_events(
+        db,
+        now,
+        name=name,
+        venue=venue,
+        category=category,
+        date_from=date_from,
+        date_to=date_to,
+        price_min=price_min,
+        price_max=price_max,
+        include_past=include_past,
+    )
 
 
 @router.post("", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
