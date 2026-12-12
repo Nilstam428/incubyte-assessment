@@ -1,10 +1,13 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import App from './App.jsx';
 
 describe('App scaffold', () => {
-  it('renders application title', () => {
+  it('renders StagePass sign-in screen for unauthenticated visitors', async () => {
     render(<App />);
-    expect(screen.getByRole('heading', { name: /StagePass Event Booking/i })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: /sign in/i })).toBeInTheDocument()
+    );
+    expect(screen.getByText(/StagePass/i)).toBeInTheDocument();
   });
 });
