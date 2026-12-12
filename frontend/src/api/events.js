@@ -34,3 +34,30 @@ export function bookEventApi(eventId, tickets) {
     body: { tickets },
   });
 }
+
+export function createEventApi(payload) {
+  return apiRequest('/api/events', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function updateEventApi(eventId, payload) {
+  return apiRequest(`/api/events/${eventId}`, {
+    method: 'PUT',
+    body: payload,
+  });
+}
+
+export function deleteEventApi(eventId) {
+  return apiRequest(`/api/events/${eventId}`, {
+    method: 'DELETE',
+  });
+}
+
+export function addSeatsApi(eventId, seats) {
+  return apiRequest(`/api/events/${eventId}/add-seats`, {
+    method: 'POST',
+    body: { seats },
+  });
+}
