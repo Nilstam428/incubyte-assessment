@@ -1,11 +1,14 @@
+from datetime import datetime
+
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password
+from app.core.config import Settings
+from app.core.security import create_access_token, hash_password, verify_password
 from app.models.user import User, UserRole
-from app.schemas.auth import RegisterRequest
+from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 
 
 def register_user(db: Session, payload: RegisterRequest) -> User:
@@ -36,3 +39,23 @@ def register_user(db: Session, payload: RegisterRequest) -> User:
         ) from exc
     db.refresh(user)
     return user
+
+
+def authenticate_user(
+    db: Session,
+    payload: LoginRequest,
+    settings: Settings,
+    now: datetime | None = None,
+) -> TokenResponse:
+    """Authenticate user credentials and return a signed JWT access token."""
+    normalized_email = str(payload.email).strip().lower()
+    user = db.scalar(select(User).where(User.email == normalized_email))
+
+    if user is None or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+
+    token = create_access_token(user_id=user.id, role=user.role, settings=settings, now=now)
+    return TokenResponse(access_token=token, token_type="bearer")

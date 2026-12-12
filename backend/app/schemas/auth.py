@@ -23,6 +23,20 @@ class RegisterRequest(BaseModel):
         return stripped
 
 
+class LoginRequest(BaseModel):
+    """Payload for user login."""
+
+    email: EmailStr
+    password: str = Field(..., min_length=1)
+
+
+class TokenResponse(BaseModel):
+    """JWT access token response."""
+
+    access_token: str
+    token_type: str = "bearer"
+
+
 class UserResponse(BaseModel):
     """Public representation of a user without sensitive credentials."""
 
