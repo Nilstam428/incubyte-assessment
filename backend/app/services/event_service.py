@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 
 from fastapi import HTTPException, status
@@ -6,15 +6,10 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.clock import ensure_utc
 from app.models.booking import Booking, BookingStatus
 from app.models.event import Event, EventCategory
 from app.schemas.event import EventCreate, EventUpdate
-
-
-def _normalize_utc(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value.astimezone(UTC)
 
 
 def _get_event_or_404(db: Session, event_id: int) -> Event:
@@ -31,7 +26,7 @@ def list_upcoming_events(db: Session, now: datetime) -> list[Event]:
     """Return upcoming events (date_time > now) sorted ascending by date_time."""
     stmt = (
         select(Event)
-        .where(Event.date_time > _normalize_utc(now))
+        .where(Event.date_time > ensure_utc(now))
         .order_by(Event.date_time.asc(), Event.id.asc())
     )
     return list(db.scalars(stmt).all())
@@ -51,8 +46,8 @@ def search_events(
     include_past: bool = False,
 ) -> list[Event]:
     """Search events with combinable filters and validated ranges."""
-    norm_from = _normalize_utc(date_from) if date_from is not None else None
-    norm_to = _normalize_utc(date_to) if date_to is not None else None
+    norm_from = ensure_utc(date_from) if date_from is not None else None
+    norm_to = ensure_utc(date_to) if date_to is not None else None
 
     if norm_from is not None and norm_to is not None and norm_from > norm_to:
         raise HTTPException(
@@ -69,7 +64,7 @@ def search_events(
     if norm_from is not None:
         stmt = stmt.where(Event.date_time >= norm_from)
     elif not include_past:
-        stmt = stmt.where(Event.date_time > _normalize_utc(now))
+        stmt = stmt.where(Event.date_time > ensure_utc(now))
 
     if norm_to is not None:
         stmt = stmt.where(Event.date_time <= norm_to)

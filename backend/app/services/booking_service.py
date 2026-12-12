@@ -1,18 +1,13 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.clock import ensure_utc
 from app.models.booking import Booking, BookingStatus
 from app.models.event import Event
-
-
-def _normalize_utc(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value.astimezone(UTC)
 
 
 def book_tickets(
@@ -31,8 +26,8 @@ def book_tickets(
             detail="Event not found",
         )
 
-    norm_now = _normalize_utc(now)
-    if _normalize_utc(event.date_time) <= norm_now:
+    norm_now = ensure_utc(now)
+    if ensure_utc(event.date_time) <= norm_now:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot book a past or already started event",
@@ -106,7 +101,7 @@ def cancel_booking(
             status_code=status.HTTP_409_CONFLICT,
             detail="Booking is already cancelled",
         )
-    if _normalize_utc(booking.event.date_time) <= _normalize_utc(now):
+    if ensure_utc(booking.event.date_time) <= ensure_utc(now):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot cancel booking after the event has started",

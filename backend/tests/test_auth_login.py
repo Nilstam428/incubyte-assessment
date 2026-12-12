@@ -1,15 +1,15 @@
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from fastapi import APIRouter, Depends
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
-from app.core.deps import get_current_user, require_admin
+from app.core.deps import require_admin
 from app.core.seed import seed_admin
-from app.main import app
 from app.models.user import User, UserRole
 
 
@@ -23,9 +23,7 @@ def _register_and_login(client: TestClient, email: str, password: str) -> str:
     return res.json()["access_token"]
 
 
-def test_login_valid_returns_jwt_with_sub_role_exp(
-    client: TestClient, db_session: Session
-) -> None:
+def test_login_valid_returns_jwt_with_sub_role_exp(client: TestClient, db_session: Session) -> None:
     reg = client.post(
         "/api/auth/register",
         json={"name": "Alice", "email": "alice@example.com", "password": "Password123!"},
@@ -101,21 +99,21 @@ def test_protected_route_token_guards(client: TestClient) -> None:
 def test_require_admin_rejects_non_admin_with_403_and_allows_seeded_admin(
     client: TestClient, db_session: Session
 ) -> None:
-    guard_router = APIRouter()
-
-    @guard_router.get("/api/_test/admin-only")
-    def _admin_only(admin: User = Depends(require_admin)) -> dict[str, str]:  # noqa: B008
-        return {"email": admin.email}
-
-    @guard_router.get("/api/_test/auth-only")
-    def _auth_only(user: User = Depends(get_current_user)) -> dict[str, str]:  # noqa: B008
-        return {"email": user.email}
-
-    app.include_router(guard_router)
+    regular_user = User(
+        name="Regular",
+        email="regular-direct@example.com",
+        password_hash="h",
+        role=UserRole.USER,
+    )
+    with pytest.raises(HTTPException) as exc_info:
+        require_admin(regular_user)
+    assert exc_info.value.status_code == 403
 
     user_token = _register_and_login(client, "regular@example.com", "Password123!")
-    res_user = client.get(
-        "/api/_test/admin-only", headers={"Authorization": f"Bearer {user_token}"}
+    res_user = client.post(
+        "/api/events",
+        json={},
+        headers={"Authorization": f"Bearer {user_token}"},
     )
     assert res_user.status_code == 403
 
@@ -126,6 +124,8 @@ def test_require_admin_rejects_non_admin_with_403_and_allows_seeded_admin(
     )
     admin_user = seed_admin(db_session, settings)
     assert admin_user.role == UserRole.ADMIN
+    assert require_admin(admin_user) == admin_user
+
     # Idempotent second call does not duplicate
     seed_admin(db_session, settings)
     admins = db_session.scalars(select(User).where(User.email == "seeded-admin@example.com")).all()
@@ -138,8 +138,6 @@ def test_require_admin_rejects_non_admin_with_403_and_allows_seeded_admin(
     assert login_res.status_code == 200
     admin_token = login_res.json()["access_token"]
 
-    res_admin = client.get(
-        "/api/_test/admin-only", headers={"Authorization": f"Bearer {admin_token}"}
-    )
+    res_admin = client.get("/api/auth/me", headers={"Authorization": f"Bearer {admin_token}"})
     assert res_admin.status_code == 200
-    assert res_admin.json()["email"] == "seeded-admin@example.com"
+    assert res_admin.json()["role"] == "admin"

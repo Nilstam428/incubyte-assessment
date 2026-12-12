@@ -1,8 +1,9 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
+from app.core.clock import ensure_utc
 from app.models.event import EventCategory
 
 
@@ -28,9 +29,7 @@ class EventPayload(BaseModel):
     @field_validator("date_time")
     @classmethod
     def _ensure_utc(cls, value: datetime) -> datetime:
-        if value.tzinfo is None:
-            return value.replace(tzinfo=UTC)
-        return value.astimezone(UTC)
+        return ensure_utc(value)
 
 
 class EventCreate(EventPayload):
