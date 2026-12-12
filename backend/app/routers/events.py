@@ -10,7 +10,9 @@ from app.core.db import get_db
 from app.core.deps import get_current_user, require_admin
 from app.models.event import Event, EventCategory
 from app.models.user import User
+from app.schemas.booking import BookingResponse, BookTicketsRequest
 from app.schemas.event import EventCreate, EventResponse, EventUpdate
+from app.services.booking_service import book_tickets
 from app.services.event_service import (
     create_event,
     delete_event,
@@ -91,3 +93,25 @@ def delete_event_endpoint(
     """Delete an event if it has no confirmed bookings (admin only)."""
     delete_event(db, event_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{event_id}/book",
+    response_model=BookingResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def book_event_endpoint(
+    event_id: int,
+    payload: BookTicketsRequest,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    now: Annotated[datetime, Depends(get_now)],
+) -> object:
+    """Book one or more tickets for an upcoming event."""
+    return book_tickets(
+        db,
+        user_id=current_user.id,
+        event_id=event_id,
+        tickets=payload.tickets,
+        now=now,
+    )

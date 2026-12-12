@@ -46,6 +46,7 @@ def create_db_engine(database_url: str) -> Engine:
         def _enable_sqlite_fks(dbapi_connection: Any, _connection_record: Any) -> None:
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.execute("PRAGMA busy_timeout=5000")
             cursor.close()
 
     return engine
