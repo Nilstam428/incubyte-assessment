@@ -41,6 +41,12 @@ class EventUpdate(EventPayload):
     """Request payload for updating an event."""
 
 
+class AddSeatsRequest(BaseModel):
+    """Payload to increase available seats on an event."""
+
+    seats: StrictInt = Field(..., ge=1)
+
+
 class EventResponse(BaseModel):
     """Serialized event details returned by the API."""
 

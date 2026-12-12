@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -158,3 +158,20 @@ def delete_event(db: Session, event_id: int) -> None:
     db.execute(delete(Booking).where(Booking.event_id == event_id))
     db.delete(event)
     db.commit()
+
+
+def add_seats(db: Session, event_id: int, seats: int) -> Event:
+    """Atomically increase available seats for an event."""
+    result = db.execute(
+        update(Event)
+        .where(Event.id == event_id)
+        .values(seats_available=Event.seats_available + seats)
+    )
+    if result.rowcount != 1:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+    db.commit()
+    return _get_event_or_404(db, event_id)
