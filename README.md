@@ -101,6 +101,60 @@ The Vite dev server runs at `http://127.0.0.1:5173` and proxies `/api` and `/hea
 
 ---
 
+## Deployment Guide
+
+You can deploy the backend on **Render** or **Railway** and the frontend SPA on **Vercel** or **Netlify**.
+
+### 1. Deploy the Backend (Render / Railway)
+
+1. Create a new **Web Service** pointing to your repository with **Root Directory** set to `backend`.
+2. Set the **Build Command**:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Set the **Start Command** (seeds the admin idempotently on boot, then launches Uvicorn):
+   ```bash
+   python -m app.core.seed && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+   ```
+4. Configure **Environment Variables**:
+   - `JWT_SECRET`: A strong random 32+ character secret (e.g. `openssl rand -hex 32`).
+   - `ADMIN_EMAIL`: Admin login email to seed on startup.
+   - `ADMIN_PASSWORD`: Strong admin password.
+   - `ADMIN_NAME`: Display name for the seeded admin (optional, defaults to `System Admin`).
+   - `CORS_ORIGINS`: Your deployed frontend URL, e.g. `https://stagepass.vercel.app` (comma-separated if multiple, no trailing slash).
+   - `DATABASE_URL`: Point to a mounted persistent disk so SQLite data survives redeploys, e.g. `sqlite:////var/data/app.db` (mount a persistent disk at `/var/data` on Render or a volume on Railway).
+5. Set **Health Check Path** to `/health` (returns `200` `{"status": "ok"}`).
+
+### 2. Deploy the Frontend (Vercel / Netlify)
+
+1. Import the repository into **Vercel** or **Netlify** with **Root Directory** set to `frontend`.
+2. Configure build settings:
+   - **Framework Preset**: Vite
+   - **Build Command**: `npm run build` (or `bun run build`)
+   - **Output Directory**: `dist`
+3. Add the **Environment Variable**:
+   - `VITE_API_URL`: Your deployed backend base URL, e.g. `https://stagepass-api.onrender.com` (no trailing slash).
+4. Configure **SPA fallback rewrites** so direct visits or refreshes on `/login`, `/bookings`, or `/admin` serve `index.html`:
+   - **Vercel** (`frontend/vercel.json`):
+     ```json
+     {
+       "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+     }
+     ```
+   - **Netlify** (`frontend/public/_redirects`):
+     ```text
+     /*  /index.html  200
+     ```
+5. Redeploy the frontend if you change `VITE_API_URL` (Vite bakes `VITE_*` variables at build time).
+
+### 3. Post-Deploy Verification
+
+1. Confirm `GET https://<your-backend-url>/health` returns `{"status":"ok"}`.
+2. Update `CORS_ORIGINS` on the backend service to match your exact frontend origin (`https://<your-frontend-url>`), then restart/redeploy the backend.
+3. Open the frontend URL, sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`, and verify creating an event on `/admin` and booking tickets on `/`.
+
+---
+
 ## API Summary
 
 | Method & Path | Access | Purpose |
